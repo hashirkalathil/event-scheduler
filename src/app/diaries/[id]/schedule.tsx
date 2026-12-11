@@ -12,6 +12,7 @@ import { Timeline } from "@/components/schedule/timeline";
 import { Button, Loader, Notice } from "@/components/ui";
 import { addDays, formatDate, nowIn, weekday } from "@/lib/dates";
 import { Conflict, createEvent, deleteEvent, eventsOn, updateEvent, type EventData, type EventDoc, type Scope } from "@/lib/events";
+import { pickNow } from "@/lib/overlap";
 import { useBusy } from "@/lib/use-busy";
 import { logOut } from "@/lib/log-out";
 import { useDiary, useItems } from "@/lib/use-diary";
@@ -46,7 +47,7 @@ export default function Schedule() {
   const now = nowIn(zone, clock);
   const day = picked || now.date;
   const list = eventsOn(events, day);
-  const nextId = day === now.date ? list.find((e) => (e.endTime || e.time) >= now.time)?.id : undefined;
+  const highlight = day === now.date ? pickNow(list, now.time) : { alsoNow: [] };
   const monday = addDays(day, -((weekday(day) + 6) % 7));
 
   const open = (event: EventDoc | undefined, initial: EventData) => { setError(""); setEditing({ event, initial, key: Date.now() }); };
@@ -119,7 +120,7 @@ export default function Schedule() {
               <h2 className="font-serif text-xl font-semibold">Your day</h2>
               <button className="text-sm font-semibold text-coral" onClick={() => setExporting(true)}>Export ↗</button>
             </div>
-            <Timeline events={list} nextId={nextId} now={now.time} actions={canEdit ? {
+            <Timeline events={list} {...highlight} now={now.time} actions={canEdit ? {
               edit: (e) => open(e, { ...e, date: day }),
               duplicate: ({ time, endTime, title, priority, contact, phone, mapUrl }) =>
                 open(undefined, { date: day, time, endTime, title, priority, contact, phone, mapUrl, repeat: "none", until: "" }),
@@ -147,6 +148,8 @@ export default function Schedule() {
           key={editing.key}
           title={editing.event ? "Edit programme" : "New programme"}
           initial={editing.initial}
+          events={events}
+          editingId={editing.event?.id}
           error={error}
           busy={Boolean(busy)}
           onClose={close}

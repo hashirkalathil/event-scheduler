@@ -2,6 +2,7 @@ import { arrayUnion, collection, deleteDoc, doc, increment, runTransaction, setD
 import { addDays, daysBetween } from "./dates";
 import { db } from "./firebase";
 import { Conflict } from "./save";
+import { overlaps } from "./overlap";
 import { occursOn, type Repeat } from "./repeat";
 
 export type Priority = "high" | "medium" | "low";
@@ -17,6 +18,10 @@ export { Conflict };
 
 export const eventsOn = (events: EventDoc[], day: string) =>
   events.filter((e) => occursOn(e, day)).sort((a, b) => a.time.localeCompare(b.time));
+
+/** Programmes on the draft's date that overlap it, leaving out the one being edited. */
+export const clashesFor = (draft: Pick<EventData, "date" | "time" | "endTime">, events: EventDoc[], editingId?: string) =>
+  draft.date && draft.time ? eventsOn(events, draft.date).filter((e) => e.id !== editingId && overlaps(e, draft)) : [];
 
 const events = (diary: string) => collection(db, "diaries", diary, "events");
 

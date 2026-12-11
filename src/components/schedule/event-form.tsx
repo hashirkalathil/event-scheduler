@@ -2,16 +2,26 @@
 import { useState } from "react";
 import { Select, Sheet } from "@/components/page";
 import { Button, Field, Notice } from "@/components/ui";
-import type { EventData, Priority } from "@/lib/events";
+import { timeRange } from "@/components/schedule/timeline";
+import { clashesFor, type EventData, type EventDoc, type Priority } from "@/lib/events";
 import type { Repeat } from "@/lib/repeat";
 
-export function EventForm({ title, initial, error, busy, onSave, onClose }: {
-  title: string; initial: EventData; error: string; busy: boolean;
+export function EventForm({ title, initial, events, editingId, error, busy, onSave, onClose }: {
+  title: string; initial: EventData; events: EventDoc[]; editingId?: string; error: string; busy: boolean;
   onSave: (data: EventData) => void; onClose: () => void;
 }) {
   const [priority, setPriority] = useState<Priority>(initial.priority);
   const [repeat, setRepeat] = useState<Repeat>(initial.repeat);
   const [problem, setProblem] = useState("");
+  const [when, setWhen] = useState({ date: initial.date, time: initial.time, endTime: initial.endTime ?? "" });
+  const clashes = clashesFor(when, events, editingId);
+
+  /** Keeps the overlap warning in step with the date and time fields. */
+  function track(e: React.FormEvent<HTMLFormElement>) {
+    const form = new FormData(e.currentTarget);
+    const text = (key: string) => String(form.get(key) ?? "");
+    setWhen({ date: text("date"), time: text("time"), endTime: text("endTime") });
+  }
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -32,7 +42,7 @@ export function EventForm({ title, initial, error, busy, onSave, onClose }: {
 
   return (
     <Sheet title={title} onClose={onClose}>
-      <form className="flex flex-col gap-4" onSubmit={submit}>
+      <form className="flex flex-col gap-4" onSubmit={submit} onChange={track}>
         <fieldset className="flex gap-2">
           <legend className="mb-1.5 text-sm font-medium">Priority</legend>
           {(["high", "medium", "low"] as const).map((p) => (
@@ -49,6 +59,14 @@ export function EventForm({ title, initial, error, busy, onSave, onClose }: {
           <Field label="Start time" name="time" type="time" required defaultValue={initial.time} />
           <Field label="End time (optional)" name="endTime" type="time" defaultValue={initial.endTime ?? ""} />
         </div>
+        {clashes.length > 0 && (
+          <p role="status" className="flex gap-2 rounded-xl border border-amber/60 bg-amber/15 px-3 py-2.5 text-xs font-medium text-amber-ink">
+            <span aria-hidden className="font-bold">⚠</span>
+            <span>
+              Overlaps with {clashes.map((c) => `“${c.title}” (${timeRange(c)})`).join(", ")}. You can still save.
+            </span>
+          </p>
+        )}
         <Field label="Programme name" name="title" required maxLength={200} defaultValue={initial.title} />
         <Field label="C/o (person)" name="contact" maxLength={100} defaultValue={initial.contact} />
         <Field label="Contact number" name="phone" type="tel" maxLength={30} defaultValue={initial.phone} />

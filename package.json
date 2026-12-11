@@ -9,7 +9,7 @@
     "lint": "eslint",
     "emulators": "firebase emulators:start --project demo-event-scheduler",
     "test:rules": "firebase emulators:exec --only firestore --project demo-event-scheduler \"node --test tests/rules.test.mjs\"",
-    "test": "node --test tests/repeat.test.mjs"
+    "test": "node --test tests/repeat.test.mjs tests/overlap.test.mjs"
   },
   "dependencies": {
     "@tiptap/extension-highlight": "^3.35.2",
