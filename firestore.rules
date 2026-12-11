@@ -25,6 +25,22 @@ service cloud.firestore {
         && request.resource.data.role in ['admin', 'editor', 'viewer'];
     }
 
+    // A small image kept inline as a data URL (resized in the browser).
+    function validLogo() {
+      return !('logo' in request.resource.data)
+        || (request.resource.data.logo is string
+          && request.resource.data.logo.size() < 200000
+          && request.resource.data.logo.matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+'));
+    }
+
+    // Holds the logo picked at sign-up until it is moved onto the schedule.
+    // The email may not be verified yet, so only the account itself is checked.
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['logo']) && validLogo();
+    }
+
     // Super admins are created by hand in the Firebase console.
     match /superAdmins/{id} {
       allow get: if signedIn() && id == email();
@@ -40,7 +56,12 @@ service cloud.firestore {
       allow list: if isSuper();
       allow create, update: if isSuper()
         && request.resource.data.name is string
-        && request.resource.data.disabled is bool;
+        && request.resource.data.disabled is bool
+        && validLogo();
+      // Admins may change only the schedule's logo.
+      allow update: if hasRole(diary, ['admin'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['logo'])
+        && validLogo();
 
       match /members/{id} {
         allow read: if isSuper() || hasRole(diary, ['admin']);

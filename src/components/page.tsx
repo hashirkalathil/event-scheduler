@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { animateOut } from "@/lib/animate-out";
+import { Brand } from "./brand";
 
 export function Page({ title, subtitle, back, action, children }: {
   title: string; subtitle?: string; back?: string; action?: ReactNode; children: ReactNode;
@@ -12,6 +13,7 @@ export function Page({ title, subtitle, back, action, children }: {
         <div className="relative flex items-center justify-between gap-3">
           <div className="min-w-0">
             {back && <Link href={back} className="text-sm text-paper/70">‹ Back</Link>}
+            <Brand title={title} />
             <h1 className="truncate font-serif text-2xl font-semibold">{title}</h1>
             {subtitle && <p className="truncate text-xs text-paper/70">{subtitle}</p>}
           </div>

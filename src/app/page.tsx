@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HomeBrand } from "@/components/brand";
 import { HomeCta } from "@/components/home-cta";
 import { site } from "@/lib/site";
 
@@ -131,7 +132,7 @@ export default function Home() {
         <div className="absolute -right-24 -top-40 size-[28rem] rounded-full bg-coral/90" />
         <div className="absolute right-40 top-64 hidden size-40 rounded-full bg-amber/90 md:block" />
         <nav className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-          <Link href="/" className="font-serif text-xl font-semibold">{site.name}</Link>
+          <HomeBrand />
           <HomeCta className="rounded-full bg-paper/10 px-5 py-2 text-sm font-semibold backdrop-blur hover:bg-paper/20" />
         </nav>
         <div className="stagger relative mx-auto grid max-w-6xl items-center gap-14 px-6 pb-24 pt-12 md:grid-cols-[1.2fr_1fr] md:pt-20">

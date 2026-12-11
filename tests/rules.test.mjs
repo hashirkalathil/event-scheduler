@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
+import { collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 
 let env;
 const as = (email, verified = true) =>
@@ -83,4 +83,33 @@ test("admin can move a member to a new email", async () => {
   batch.set(doc(db, "diaries/a/members/moved@example.com"), member("moved@example.com", "viewer"));
   batch.delete(doc(db, "diaries/a/members/viewer@example.com"));
   await assertSucceeds(batch.commit());
+});
+
+const logo = "data:image/webp;base64,UklGRg==";
+test("admin can set and remove the schedule logo", async () => {
+  const db = as("admin@example.com");
+  await assertSucceeds(updateDoc(doc(db, "diaries/a"), { logo }));
+  await assertSucceeds(updateDoc(doc(db, "diaries/a"), { logo: deleteField() }));
+});
+test("editor cannot set the schedule logo", async () => {
+  await assertFails(updateDoc(doc(as("editor@example.com"), "diaries/a"), { logo }));
+});
+test("admin cannot rename or disable through the logo rule", async () => {
+  const db = as("admin@example.com");
+  await assertFails(updateDoc(doc(db, "diaries/a"), { name: "x" }));
+  await assertFails(updateDoc(doc(db, "diaries/a"), { logo, disabled: true }));
+});
+test("logo must be a small image data URL", async () => {
+  const db = as("admin@example.com");
+  await assertFails(updateDoc(doc(db, "diaries/a"), { logo: "https://example.com/x.png" }));
+  await assertFails(updateDoc(doc(db, "diaries/a"), { logo: "data:image/svg+xml;base64,PHN2Zz4=" }));
+  await assertFails(updateDoc(doc(db, "diaries/a"), { logo: "data:image/png;base64," + "A".repeat(200000) }));
+});
+test("a new account can save only its own sign-up logo", async () => {
+  const mine = env.authenticatedContext("newuser", { email: "new@example.com", email_verified: false }).firestore();
+  await assertSucceeds(setDoc(doc(mine, "users/newuser"), { logo }));
+  await assertSucceeds(getDoc(doc(mine, "users/newuser")));
+  await assertFails(setDoc(doc(mine, "users/someone"), { logo }));
+  await assertFails(setDoc(doc(mine, "users/newuser"), { logo, role: "admin" }));
+  await assertSucceeds(deleteDoc(doc(mine, "users/newuser")));
 });

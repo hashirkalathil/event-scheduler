@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Brand } from "@/components/brand";
 import { DockActions } from "@/components/dock";
 import { Menu } from "@/components/menu";
 import { Sheet } from "@/components/page";
@@ -78,7 +79,7 @@ export default function Schedule() {
         <div className="absolute -right-10 top-10 size-24 rounded-full bg-amber/90" />
         <div className="relative">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-paper/70">{diary.name}</p>
+            <Brand title="Today" className="text-sm" />
             <Menu onDark label="Account" actions={[
               ...(isSuper ? [{ label: "All schedules", onSelect: () => router.push("/diaries") }] : []),
               { label: "Log out", onSelect: () => logOut() },
