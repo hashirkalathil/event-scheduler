@@ -33,14 +33,6 @@ service cloud.firestore {
           && request.resource.data.logo.matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+'));
     }
 
-    // Holds the logo picked at sign-up until it is moved onto the schedule.
-    // The email may not be verified yet, so only the account itself is checked.
-    match /users/{uid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['logo']) && validLogo();
-    }
-
     // Super admins are created by hand in the Firebase console.
     match /superAdmins/{id} {
       allow get: if signedIn() && id == email();
@@ -54,13 +46,10 @@ service cloud.firestore {
     match /diaries/{diary} {
       allow get: if isSuper() || (signedIn() && exists(memberPath(diary)));
       allow list: if isSuper();
+      // Only a super admin sets the name, status and logo.
       allow create, update: if isSuper()
         && request.resource.data.name is string
         && request.resource.data.disabled is bool
-        && validLogo();
-      // Admins may change only the schedule's logo.
-      allow update: if hasRole(diary, ['admin'])
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['logo'])
         && validLogo();
 
       match /members/{id} {

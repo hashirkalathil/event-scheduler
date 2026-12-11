@@ -1,26 +1,11 @@
 "use client";
-import { deleteDoc, doc, getDoc, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Loader, Notice } from "@/components/ui";
 import { auth, db } from "@/lib/firebase";
 import { pickDiary } from "@/lib/logo";
 import { useAccess } from "@/lib/use-access";
-
-async function copyLogo(diaryId: string) {
-  try {
-    const diary = doc(db, "diaries", diaryId);
-    const profile = doc(db, "users", auth.currentUser!.uid);
-    const [schedule, saved] = await Promise.all([getDoc(diary), getDoc(profile)]);
-    const logo = saved.data()?.logo;
-    if (!logo) return;
-    if (!schedule.data()?.logo) await updateDoc(diary, { logo });
-    // Used once, so removing the logo later does not bring it back.
-    await deleteDoc(profile);
-  } catch {
-    // Branding is optional; never stop the schedule from opening.
-  }
-}
 
 /** Opening the app goes straight to your schedule. */
 export default function Home() {
@@ -31,13 +16,7 @@ export default function Home() {
   useEffect(() => {
     if (!access) return;
     const own = pickDiary(access.diaries);
-    if (own) {
-      const open = () => router.replace(`/diaries/${own.id}`);
-      if (own.role !== "admin") return open();
-      // The logo chosen at sign-up goes onto the schedule the first time its admin arrives.
-      copyLogo(own.id).finally(open);
-      return;
-    }
+    if (own) return router.replace(`/diaries/${own.id}`);
     // Only a super admin gets here without a schedule (others see "No access"), so set one up.
     const diary = doc(db, "diaries", auth.currentUser!.uid);
     const batch = writeBatch(db);

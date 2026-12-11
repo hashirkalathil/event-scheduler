@@ -86,30 +86,18 @@ test("admin can move a member to a new email", async () => {
 });
 
 const logo = "data:image/webp;base64,UklGRg==";
-test("admin can set and remove the schedule logo", async () => {
-  const db = as("admin@example.com");
+test("super admin can set and remove the schedule logo", async () => {
+  const db = as("super@example.com");
   await assertSucceeds(updateDoc(doc(db, "diaries/a"), { logo }));
   await assertSucceeds(updateDoc(doc(db, "diaries/a"), { logo: deleteField() }));
 });
-test("editor cannot set the schedule logo", async () => {
+test("schedule admins and editors cannot set the logo", async () => {
+  await assertFails(updateDoc(doc(as("admin@example.com"), "diaries/a"), { logo }));
   await assertFails(updateDoc(doc(as("editor@example.com"), "diaries/a"), { logo }));
 });
-test("admin cannot rename or disable through the logo rule", async () => {
-  const db = as("admin@example.com");
-  await assertFails(updateDoc(doc(db, "diaries/a"), { name: "x" }));
-  await assertFails(updateDoc(doc(db, "diaries/a"), { logo, disabled: true }));
-});
 test("logo must be a small image data URL", async () => {
-  const db = as("admin@example.com");
+  const db = as("super@example.com");
   await assertFails(updateDoc(doc(db, "diaries/a"), { logo: "https://example.com/x.png" }));
   await assertFails(updateDoc(doc(db, "diaries/a"), { logo: "data:image/svg+xml;base64,PHN2Zz4=" }));
   await assertFails(updateDoc(doc(db, "diaries/a"), { logo: "data:image/png;base64," + "A".repeat(200000) }));
-});
-test("a new account can save only its own sign-up logo", async () => {
-  const mine = env.authenticatedContext("newuser", { email: "new@example.com", email_verified: false }).firestore();
-  await assertSucceeds(setDoc(doc(mine, "users/newuser"), { logo }));
-  await assertSucceeds(getDoc(doc(mine, "users/newuser")));
-  await assertFails(setDoc(doc(mine, "users/someone"), { logo }));
-  await assertFails(setDoc(doc(mine, "users/newuser"), { logo, role: "admin" }));
-  await assertSucceeds(deleteDoc(doc(mine, "users/newuser")));
 });

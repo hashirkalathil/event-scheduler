@@ -1,5 +1,5 @@
 "use client";
-import { deleteDoc, deleteField, doc, getDoc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DockActions } from "@/components/dock";
@@ -8,8 +8,6 @@ import { Card, Page, Select, Sheet } from "@/components/page";
 import { Button, Field, Loader, Notice } from "@/components/ui";
 import type { Role } from "@/lib/diaries";
 import { db } from "@/lib/firebase";
-import { resizeLogo } from "@/lib/logo";
-import { useBrand } from "@/lib/use-brand";
 import { useItems } from "@/lib/use-diary";
 import { useAccess } from "@/lib/use-access";
 import { useBusy } from "@/lib/use-busy";
@@ -39,20 +37,6 @@ export default function Members() {
   const online = useOnline();
   const [busy, run] = useBusy();
   const [copied, setCopied] = useState(false);
-  const isAdmin = access?.diaries.some((d) => d.id === id && d.role === "admin");
-  const logo = useBrand(isAdmin ? id : undefined)?.logo;
-
-  async function changeLogo(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setError("");
-    try {
-      await updateDoc(doc(db, "diaries", id), { logo: await resizeLogo(file) });
-    } catch (err) {
-      setError(err instanceof Error && !("code" in err) ? err.message : "Could not save the logo.");
-    }
-  }
 
   useEffect(() => {
     if (allowed === false) router.replace("/start");
@@ -145,33 +129,6 @@ export default function Members() {
           </Card>
         );
       })}
-      {isAdmin && (
-        <Card>
-          <span className="flex size-12 shrink-0 items-center justify-center overflow-clip rounded-full bg-cream text-xs text-muted">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a small data URL from Firestore */}
-            {logo ? <img src={logo} alt="Schedule logo" className="size-full object-cover" /> : "None"}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">Logo</p>
-            <p className="text-xs text-muted">Shown as the site logo to everyone in this schedule.</p>
-          </div>
-          {online && (
-            <div className="flex gap-2">
-              <label className={`cursor-pointer rounded-full border border-coral px-4 py-2 text-sm font-semibold text-coral ${busy === "logo" ? "opacity-50" : ""}`}>
-                {logo ? "Change" : "Upload"}
-                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy === "logo"}
-                  onChange={(e) => run("logo", () => changeLogo(e))} />
-              </label>
-              {logo && (
-                <button type="button" className="px-2 text-sm font-semibold text-danger" disabled={busy === "logo"}
-                  onClick={() => run("logo", () => updateDoc(doc(db, "diaries", id), { logo: deleteField() }).catch(() => setError("Could not remove the logo.")))}>
-                  Remove
-                </button>
-              )}
-            </div>
-          )}
-        </Card>
-      )}
       <p className="text-center text-xs text-muted">No email is sent. Share the sign-up link with people you add.</p>
       <Button
         variant="outline"
