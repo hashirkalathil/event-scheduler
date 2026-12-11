@@ -20,7 +20,7 @@ type Editing = { event?: EventDoc; initial: EventData; key: number; deleting?: b
 type Asking = { kind: "save"; data: EventData } | { kind: "delete" } | { kind: "conflict" };
 
 const blank = (date: string): EventData =>
-  ({ date, time: "09:00", title: "", priority: "medium", contact: "", phone: "", mapUrl: "", repeat: "none", until: "" });
+  ({ date, time: "09:00", endTime: "", title: "", priority: "medium", contact: "", phone: "", mapUrl: "", repeat: "none", until: "" });
 
 export default function Schedule() {
   const { id, diary, zone, canEdit, failed, isSuper } = useDiary();
@@ -46,7 +46,7 @@ export default function Schedule() {
   const now = nowIn(zone, clock);
   const day = picked || now.date;
   const list = eventsOn(events, day);
-  const nextId = day === now.date ? list.find((e) => e.time >= now.time)?.id : undefined;
+  const nextId = day === now.date ? list.find((e) => (e.endTime || e.time) >= now.time)?.id : undefined;
   const monday = addDays(day, -((weekday(day) + 6) % 7));
 
   const open = (event: EventDoc | undefined, initial: EventData) => { setError(""); setEditing({ event, initial, key: Date.now() }); };
@@ -121,8 +121,8 @@ export default function Schedule() {
             </div>
             <Timeline events={list} nextId={nextId} now={now.time} actions={canEdit ? {
               edit: (e) => open(e, { ...e, date: day }),
-              duplicate: ({ time, title, priority, contact, phone, mapUrl }) =>
-                open(undefined, { date: day, time, title, priority, contact, phone, mapUrl, repeat: "none", until: "" }),
+              duplicate: ({ time, endTime, title, priority, contact, phone, mapUrl }) =>
+                open(undefined, { date: day, time, endTime, title, priority, contact, phone, mapUrl, repeat: "none", until: "" }),
               remove: (e) => { setError(""); setEditing({ event: e, initial: e, key: Date.now(), deleting: true }); setAsking({ kind: "delete" }); },
             } : undefined} />
           </>

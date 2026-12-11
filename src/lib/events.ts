@@ -6,7 +6,8 @@ import { occursOn, type Repeat } from "./repeat";
 
 export type Priority = "high" | "medium" | "low";
 export type EventData = {
-  date: string; time: string; title: string; priority: Priority;
+  /** `endTime` is "" (or missing on older programmes) when there is no end time. */
+  date: string; time: string; endTime?: string; title: string; priority: Priority;
   contact: string; phone: string; mapUrl: string; repeat: Repeat; until: string;
 };
 export type EventDoc = EventData & { id: string; version: number; skip?: string[]; seriesId?: string };

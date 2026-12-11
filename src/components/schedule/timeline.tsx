@@ -27,6 +27,7 @@ export function Timeline({ events, nextId, now, actions }: {
       {events.map((e) => {
         const next = e.id === nextId;
         const { time, half } = clock(e.time);
+        const end = e.endTime ? clock(e.endTime) : undefined;
         const map = safeUrl(e.mapUrl);
         const meta = [e.contact, e.phone, e.repeat !== "none" && `↻ ${e.repeat}`].filter(Boolean).join(" · ");
         const heading = (
@@ -41,6 +42,13 @@ export function Timeline({ events, nextId, now, actions }: {
             <div className="w-12 shrink-0 pt-3">
               <p className="text-sm font-bold">{time}</p>
               <p className="text-[10px] font-semibold text-muted">{half}</p>
+              {end && (
+                <>
+                  <span className="sr-only">to</span>
+                  <p className="mt-1 text-xs font-semibold text-muted"><span aria-hidden>–</span> {end.time}</p>
+                  <p className="text-[10px] font-semibold text-muted">{end.half}</p>
+                </>
+              )}
             </div>
             <div className="relative w-3 shrink-0 before:absolute before:inset-y-0 before:left-[5px] before:-bottom-3 before:w-0.5 before:bg-line">
               <span className={`absolute left-px top-4 size-2.5 rounded-full ${dot[e.priority]}`} />

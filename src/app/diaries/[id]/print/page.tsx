@@ -31,7 +31,7 @@ export default function Print() {
               <tbody>
                 {list.map((e) => (
                   <tr key={e.id} className="break-inside-avoid border-b border-line align-top">
-                    <td className="w-20 py-2 font-bold">{e.time}</td>
+                    <td className="w-28 py-2 font-bold">{e.endTime ? `${e.time} – ${e.endTime}` : e.time}</td>
                     <td className="break-words py-2">
                       {e.title}
                       <span className="block text-xs text-muted">{[e.contact, e.phone].filter(Boolean).join(" · ")}</span>

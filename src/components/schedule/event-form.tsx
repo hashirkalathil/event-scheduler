@@ -19,10 +19,11 @@ export function EventForm({ title, initial, error, busy, onSave, onClose }: {
     const text = (key: string) => String(form.get(key) ?? "").trim();
     const data: EventData = {
       priority, repeat,
-      date: text("date"), time: text("time"), title: text("title"), contact: text("contact"),
+      date: text("date"), time: text("time"), endTime: text("endTime"), title: text("title"), contact: text("contact"),
       phone: text("phone"), mapUrl: text("mapUrl"), until: repeat === "none" ? "" : text("until"),
     };
     if (!data.title) return setProblem("Enter a programme name.");
+    if (data.endTime && data.endTime <= data.time) return setProblem("End time must be after the start time.");
     if (data.mapUrl && !/^https?:\/\//i.test(data.mapUrl)) return setProblem("The map link must start with https://");
     if (data.until && data.until < data.date) return setProblem("“Repeat until” is before the date.");
     setProblem("");
@@ -43,9 +44,10 @@ export function EventForm({ title, initial, error, busy, onSave, onClose }: {
             </button>
           ))}
         </fieldset>
+        <Field label="Date" name="date" type="date" required defaultValue={initial.date} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Date" name="date" type="date" required defaultValue={initial.date} />
-          <Field label="Time" name="time" type="time" required defaultValue={initial.time} />
+          <Field label="Start time" name="time" type="time" required defaultValue={initial.time} />
+          <Field label="End time (optional)" name="endTime" type="time" defaultValue={initial.endTime ?? ""} />
         </div>
         <Field label="Programme name" name="title" required maxLength={200} defaultValue={initial.title} />
         <Field label="C/o (person)" name="contact" maxLength={100} defaultValue={initial.contact} />
