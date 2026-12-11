@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DockActions } from "@/components/dock";
 import { Menu } from "@/components/menu";
@@ -21,7 +22,8 @@ const blank = (date: string): EventData =>
   ({ date, time: "09:00", title: "", priority: "medium", contact: "", phone: "", mapUrl: "", repeat: "none", until: "" });
 
 export default function Schedule() {
-  const { id, diary, zone, canEdit, failed } = useDiary();
+  const { id, diary, zone, canEdit, failed, isSuper } = useDiary();
+  const router = useRouter();
   const { items: events, error: loadError } = useItems<EventDoc>(id, "events", Boolean(diary));
   const [picked, setPicked] = useState("");
   const [calendar, setCalendar] = useState(false);
@@ -77,7 +79,10 @@ export default function Schedule() {
         <div className="relative">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-paper/70">My Schedule</p>
-            <Menu onDark label="Account" actions={[{ label: "Log out", onSelect: () => logOut() }]} />
+            <Menu onDark label="Account" actions={[
+              ...(isSuper ? [{ label: "All diaries", onSelect: () => router.push("/diaries") }] : []),
+              { label: "Log out", onSelect: () => logOut() },
+            ]} />
           </div>
           <button className="block text-left" onClick={() => setCalendar(true)}>
             <span key={day} className="block animate-enter font-serif text-4xl font-semibold">{formatDate(day, { weekday: "long" })}</span>

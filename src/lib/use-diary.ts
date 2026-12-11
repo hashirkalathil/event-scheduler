@@ -33,7 +33,7 @@ export function useDiary({ writersOnly = false } = {}) {
     });
   }, [allowed, id]);
 
-  return { id, diary, zone, failed, canEdit: online && Boolean(diary) && diary?.role !== "viewer" };
+  return { id, diary, zone, failed, isSuper: Boolean(access?.isSuper), canEdit: online && Boolean(diary) && diary?.role !== "viewer" };
 }
 
 /** Live list of one of the diary's collections. */
