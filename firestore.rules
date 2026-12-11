@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Only a verified email counts, so nobody can claim an invited address.
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() { return request.auth.token.email.lower(); }
+    function isSuper() {
+      return signedIn() && exists(/databases/$(database)/documents/superAdmins/$(email()));
+    }
+    function memberPath(diary) {
+      return /databases/$(database)/documents/diaries/$(diary)/members/$(email());
+    }
+    function active(diary) {
+      return get(/databases/$(database)/documents/diaries/$(diary)).data.disabled == false;
+    }
+    function hasRole(diary, roles) {
+      return signedIn() && exists(memberPath(diary))
+        && get(memberPath(diary)).data.role in roles && active(diary);
+    }
+    function validMember(id) {
+      return request.resource.data.email == id && id == id.lower()
+        && request.resource.data.role in ['admin', 'editor', 'viewer'];
+    }
+
+    // Super admins are created by hand in the Firebase console.
+    match /superAdmins/{id} {
+      allow get: if signedIn() && id == email();
+    }
+
+    // Lets a user find the diaries they belong to.
+    match /{path=**}/members/{id} {
+      allow read: if signedIn() && resource.data.email == email();
+    }
+
+    match /diaries/{diary} {
+      allow get: if isSuper() || (signedIn() && exists(memberPath(diary)));
+      allow list: if isSuper();
+      allow create, update: if isSuper()
+        && request.resource.data.name is string
+        && request.resource.data.disabled is bool;
+
+      match /members/{id} {
+        allow read: if isSuper() || hasRole(diary, ['admin']);
+        allow create: if (isSuper() || hasRole(diary, ['admin'])) && validMember(id);
+        // Admins cannot demote or remove themselves, so a diary keeps an admin.
+        allow update: if isSuper()
+          ? validMember(id)
+          : (hasRole(diary, ['admin']) && id != email() && validMember(id));
+        allow delete: if isSuper() || (hasRole(diary, ['admin']) && id != email());
+        // A member may switch only their own reminders.
+        allow update: if signedIn() && id == email() && active(diary)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reminders']);
+      }
+
+      match /events/{doc} {
+        allow read: if hasRole(diary, ['admin', 'editor', 'viewer']);
+        allow write: if hasRole(diary, ['admin', 'editor']);
+      }
+      match /todos/{doc} {
+        allow read: if hasRole(diary, ['admin', 'editor', 'viewer']);
+        allow write: if hasRole(diary, ['admin', 'editor']);
+      }
+      match /folders/{doc} {
+        allow read, write: if hasRole(diary, ['admin', 'editor']);
+      }
+      match /notes/{doc} {
+        allow read, write: if hasRole(diary, ['admin', 'editor']);
+      }
+    }
+  }
+}

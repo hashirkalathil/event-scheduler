@@ -1,26 +1,69 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-ink: #2b1f1a;
+  --color-cream: #f7f1e8;
+  --color-paper: #fffdf9;
+  --color-muted: #8c7d72;
+  --color-line: #e6dacb;
+  --color-coral: #e4572e;
+  --color-amber: #f2a93b;
+  --color-sage: #5f8f6b;
+  --color-danger: #b3261e;
+  --font-sans: var(--font-inter), var(--font-malayalam), sans-serif;
+  --font-serif: var(--font-fraunces), var(--font-malayalam), serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+.note-body { line-height: 1.7; }
+.note-body ul { list-style: disc; padding-left: 1.5rem; }
+.note-body ol { list-style: decimal; padding-left: 1.5rem; }
+.note-body h1, .note-body h2, .note-body h3 { font-weight: 700; }
+.note-body mark { background: #fdf0b0; }
+
+/* Motion */
+@keyframes enter { from { opacity: 0; translate: 0 10px; } }
+@keyframes pop { from { opacity: 0; scale: 0.92; } }
+@keyframes slide-up { from { opacity: 0; translate: 0 32px; } }
+
+/* Children arrive one after another. :where() keeps this weak, so a child's own animation wins. */
+:where(.stagger > :not(dialog, .fixed)) { animation: enter 0.32s ease-out backwards; }
+:where(.stagger > :nth-child(2)) { animation-delay: 40ms; }
+:where(.stagger > :nth-child(3)) { animation-delay: 80ms; }
+:where(.stagger > :nth-child(4)) { animation-delay: 120ms; }
+:where(.stagger > :nth-child(5)) { animation-delay: 160ms; }
+:where(.stagger > :nth-child(n + 6)) { animation-delay: 200ms; }
+
+/* "backwards" leaves no transform behind, so fixed children are positioned normally afterwards. */
+.animate-enter { animation: enter 0.3s ease-out backwards; }
+.animate-pop { animation: pop 0.16s ease-out backwards; transform-origin: top right; }
+.animate-slide-up { animation: slide-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+:where(button, a, input, select) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
+}
+:where(button:not(:disabled):active) { scale: 0.96; }
+
+/* Sheets rise from the bottom while the backdrop fades in. */
+dialog[open], dialog[open]::backdrop { transition: opacity 0.28s ease-out, translate 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@starting-style {
+  dialog[open] { opacity: 0; translate: 0 48px; }
+  dialog[open]::backdrop { opacity: 0; }
+}
+
+/* The copy that animates out is moved by script only; entrance animations must not replay on it. */
+.closing, .closing * { animation: none !important; }
+dialog.closing, dialog.closing::backdrop { transition: none; }
+dialog.closing::backdrop { animation: fade-out 0.2s ease-in forwards; }
+@keyframes fade-out { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .animate-spin { animation-duration: 1s !important; }
 }

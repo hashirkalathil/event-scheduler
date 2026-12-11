@@ -1,0 +1,143 @@
+"use client";
+import { collection, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Menu } from "@/components/menu";
+import { Card, Page, Select, Sheet } from "@/components/page";
+import { Button, Field, Loader, Notice } from "@/components/ui";
+import { db } from "@/lib/firebase";
+import { useAccess } from "@/lib/use-access";
+import { useBusy } from "@/lib/use-busy";
+import { useOnline } from "@/lib/use-online";
+
+type Row = { id: string; name: string; ownerTitle?: string; timezone?: string; disabled: boolean };
+const zones = [...new Set(["Asia/Kolkata", ...Intl.supportedValuesOf("timeZone")])];
+
+export default function Diaries() {
+  const router = useRouter();
+  const { access, failed } = useAccess();
+  const isSuper = access?.isSuper;
+  const [rows, setRows] = useState<Row[]>();
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Row>();
+  const [toggling, setToggling] = useState<Row>();
+  const [error, setError] = useState("");
+  const online = useOnline();
+  const [busy, run] = useBusy();
+
+  useEffect(() => {
+    if (isSuper === false) router.replace("/");
+    if (!isSuper) return;
+    return onSnapshot(
+      collection(db, "diaries"),
+      (snap) => setRows(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Row).sort((a, b) => a.name.localeCompare(b.name))),
+      () => setError("Could not load diaries."),
+    );
+  }, [isSuper, router]);
+
+  async function create(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const text = (key: string) => String(data.get(key)).trim();
+    const name = text("name");
+    const email = text("email").toLowerCase();
+    if (!name) return setError("Enter a diary name.");
+    // Both are written together, so a diary never exists without an admin.
+    const diary = doc(collection(db, "diaries"));
+    const batch = writeBatch(db);
+    batch.set(diary, { name, ownerTitle: text("ownerTitle"), timezone: text("timezone"), disabled: false, createdAt: serverTimestamp() });
+    batch.set(doc(diary, "members", email), { email, role: "admin", reminders: false });
+    try {
+      await batch.commit();
+      setAdding(false);
+      router.push(`/diaries/${diary.id}/members`);
+    } catch {
+      setError("Could not create the diary.");
+    }
+  }
+
+  async function edit(e: React.FormEvent<HTMLFormElement>, row: Row) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const text = (key: string) => String(data.get(key)).trim();
+    if (!text("name")) return setError("Enter a diary name.");
+    try {
+      await updateDoc(doc(db, "diaries", row.id), { name: text("name"), ownerTitle: text("ownerTitle"), timezone: text("timezone") });
+      setEditing(undefined);
+      setError("");
+    } catch {
+      setError("Could not update the diary.");
+    }
+  }
+
+  async function toggle(row: Row) {
+    await updateDoc(doc(db, "diaries", row.id), { disabled: !row.disabled }).catch(() => setError("Could not update the diary."));
+    setToggling(undefined);
+  }
+
+  if (failed) return <Notice>Could not load. Check your connection and reload.</Notice>;
+  if (!isSuper) return <Loader />;
+
+  return (
+    <Page title="Diaries" back="/" action={<Button disabled={!online} onClick={() => { setError(""); setAdding(true); }}>+ New</Button>}>
+      {!adding && !editing && <Notice>{error}</Notice>}
+      {!rows && !error && <Loader className="py-16" />}
+      {rows?.length === 0 && <Notice tone="info">No diaries yet.</Notice>}
+      {rows?.map((row) => (
+        <Card key={row.id}>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{row.name}</p>
+            <p className={`text-xs ${row.disabled ? "text-danger" : "text-sage"}`}>{row.disabled ? "Disabled" : "Active"}</p>
+          </div>
+          <Menu
+            label={`Actions for ${row.name}`}
+            actions={[
+              { label: "Members", onSelect: () => router.push(`/diaries/${row.id}/members`) },
+              ...(online
+                ? [
+                    { label: "Edit", onSelect: () => { setError(""); setEditing(row); } },
+                    { label: row.disabled ? "Enable" : "Disable", danger: !row.disabled, onSelect: () => setToggling(row) },
+                  ]
+                : []),
+            ]}
+          />
+        </Card>
+      ))}
+      {adding && (
+        <Sheet title="New diary" onClose={() => setAdding(false)}>
+          <form className="flex flex-col gap-4" onSubmit={(e) => run("create", () => create(e))}>
+            <Field label="Diary name" name="name" required maxLength={80} />
+            <Field label="Owner name and designation" name="ownerTitle" maxLength={120} />
+            <Select label="Timezone" name="timezone" defaultValue="Asia/Kolkata">
+              {zones.map((z) => <option key={z}>{z}</option>)}
+            </Select>
+            <Field label="Admin email" name="email" type="email" required />
+            <Notice>{error}</Notice>
+            <Button loading={busy === "create"}>Create diary</Button>
+          </form>
+        </Sheet>
+      )}
+      {editing && (
+        <Sheet title="Edit diary" onClose={() => setEditing(undefined)}>
+          <form className="flex flex-col gap-4" onSubmit={(e) => run("edit", () => edit(e, editing))}>
+            <Field label="Diary name" name="name" required maxLength={80} defaultValue={editing.name} />
+            <Field label="Owner name and designation" name="ownerTitle" maxLength={120} defaultValue={editing.ownerTitle} />
+            <Select label="Timezone" name="timezone" defaultValue={editing.timezone ?? "Asia/Kolkata"}>
+              {zones.map((z) => <option key={z}>{z}</option>)}
+            </Select>
+            <Notice>{error}</Notice>
+            <Button loading={busy === "edit"}>Save</Button>
+          </form>
+        </Sheet>
+      )}
+      {toggling && (
+        <Sheet title={`${toggling.disabled ? "Enable" : "Disable"} ${toggling.name}?`} onClose={() => setToggling(undefined)}>
+          <p className="text-sm text-muted">
+            {toggling.disabled ? "Its members get access again." : "Members lose access until you enable it. Nothing is deleted."}
+          </p>
+          <Button loading={busy === "toggle"} onClick={() => run("toggle", () => toggle(toggling))}>{toggling.disabled ? "Enable" : "Disable"}</Button>
+        </Sheet>
+      )}
+    </Page>
+  );
+}

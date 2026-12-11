@@ -6,14 +6,23 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "emulators": "firebase emulators:start --project demo-event-scheduler",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-event-scheduler \"node --test tests/rules.test.mjs\"",
+    "test": "node --test tests/repeat.test.mjs"
   },
   "dependencies": {
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "firebase": "^13.4.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -21,6 +30,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "firebase-tools": "^15.38.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },
