@@ -9,7 +9,7 @@ export default function NoAccess() {
   const [busy, run] = useBusy();
   return (
     <AuthShell title="No access" subtitle={user?.email ?? ""}>
-      <p className="text-center">This email has not been added to any diary. Ask your admin for access, then sign in again.</p>
+      <p className="text-center">This email has not been added to any schedule. Ask your admin for access, then sign in again.</p>
       <Button loading={busy === "out"} onClick={() => run("out", logOut)}>Use another account</Button>
     </AuthShell>
   );

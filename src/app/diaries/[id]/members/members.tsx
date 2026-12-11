@@ -41,7 +41,7 @@ export default function Members() {
   useEffect(() => {
     if (allowed === false) router.replace("/");
     if (!allowed) return;
-    getDoc(doc(db, "diaries", id)).then((d) => setName(d.data()?.name ?? ""));
+    getDoc(doc(db, "diaries", id)).then((d) => setName(d.data()?.ownerTitle || d.data()?.name || ""));
   }, [allowed, id, router]);
 
   const admins = members?.filter((m) => m.role === "admin").length ?? 0;
@@ -163,7 +163,7 @@ export default function Members() {
       )}
       {removing && (
         <Sheet title="Remove user?" onClose={() => setRemoving(undefined)}>
-          <p className="text-sm text-muted">{removing.email} will lose access to this diary. Their entries stay.</p>
+          <p className="text-sm text-muted">{removing.email} will lose access to this schedule. Their entries stay.</p>
           <Button loading={busy === "remove"} onClick={() => run("remove", () => remove(removing))}>Remove</Button>
         </Sheet>
       )}

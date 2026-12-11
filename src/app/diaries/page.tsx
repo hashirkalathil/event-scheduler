@@ -1,5 +1,5 @@
 "use client";
-import { collection, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { collection, deleteField, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu } from "@/components/menu";
@@ -13,7 +13,10 @@ import { useOnline } from "@/lib/use-online";
 type Row = { id: string; name: string; ownerTitle?: string; timezone?: string; disabled: boolean };
 const zones = [...new Set(["Asia/Kolkata", ...Intl.supportedValuesOf("timeZone")])];
 
-export default function Diaries() {
+/** Older schedules kept the person in ownerTitle; now the name field holds them. */
+const person = (row: Row) => row.ownerTitle || row.name;
+
+export default function Schedules() {
   const router = useRouter();
   const { access, failed } = useAccess();
   const isSuper = access?.isSuper;
@@ -30,8 +33,8 @@ export default function Diaries() {
     if (!isSuper) return;
     return onSnapshot(
       collection(db, "diaries"),
-      (snap) => setRows(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Row).sort((a, b) => a.name.localeCompare(b.name))),
-      () => setError("Could not load diaries."),
+      (snap) => setRows(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Row).sort((a, b) => person(a).localeCompare(person(b)))),
+      () => setError("Could not load schedules."),
     );
   }, [isSuper, router]);
 
@@ -41,18 +44,18 @@ export default function Diaries() {
     const text = (key: string) => String(data.get(key)).trim();
     const name = text("name");
     const email = text("email").toLowerCase();
-    if (!name) return setError("Enter a diary name.");
-    // Both are written together, so a diary never exists without an admin.
+    if (!name) return setError("Enter a name and designation.");
+    // Both are written together, so a schedule never exists without an admin.
     const diary = doc(collection(db, "diaries"));
     const batch = writeBatch(db);
-    batch.set(diary, { name, ownerTitle: text("ownerTitle"), timezone: text("timezone"), disabled: false, createdAt: serverTimestamp() });
+    batch.set(diary, { name, timezone: text("timezone"), disabled: false, createdAt: serverTimestamp() });
     batch.set(doc(diary, "members", email), { email, role: "admin", reminders: false });
     try {
       await batch.commit();
       setAdding(false);
       router.push(`/diaries/${diary.id}/members`);
     } catch {
-      setError("Could not create the diary.");
+      setError("Could not create the schedule.");
     }
   }
 
@@ -60,18 +63,18 @@ export default function Diaries() {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const text = (key: string) => String(data.get(key)).trim();
-    if (!text("name")) return setError("Enter a diary name.");
+    if (!text("name")) return setError("Enter a name and designation.");
     try {
-      await updateDoc(doc(db, "diaries", row.id), { name: text("name"), ownerTitle: text("ownerTitle"), timezone: text("timezone") });
+      await updateDoc(doc(db, "diaries", row.id), { name: text("name"), ownerTitle: deleteField(), timezone: text("timezone") });
       setEditing(undefined);
       setError("");
     } catch {
-      setError("Could not update the diary.");
+      setError("Could not update the schedule.");
     }
   }
 
   async function toggle(row: Row) {
-    await updateDoc(doc(db, "diaries", row.id), { disabled: !row.disabled }).catch(() => setError("Could not update the diary."));
+    await updateDoc(doc(db, "diaries", row.id), { disabled: !row.disabled }).catch(() => setError("Could not update the schedule."));
     setToggling(undefined);
   }
 
@@ -79,18 +82,18 @@ export default function Diaries() {
   if (!isSuper) return <Loader />;
 
   return (
-    <Page title="Diaries" back="/" action={<Button disabled={!online} onClick={() => { setError(""); setAdding(true); }}>+ New</Button>}>
+    <Page title="Schedules" back="/" action={<Button disabled={!online} onClick={() => { setError(""); setAdding(true); }}>+ New</Button>}>
       {!adding && !editing && <Notice>{error}</Notice>}
       {!rows && !error && <Loader className="py-16" />}
-      {rows?.length === 0 && <Notice tone="info">No diaries yet.</Notice>}
+      {rows?.length === 0 && <Notice tone="info">No schedules yet.</Notice>}
       {rows?.map((row) => (
         <Card key={row.id}>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">{row.name}</p>
+            <p className="font-semibold">{person(row)}</p>
             <p className={`text-xs ${row.disabled ? "text-danger" : "text-sage"}`}>{row.disabled ? "Disabled" : "Active"}</p>
           </div>
           <Menu
-            label={`Actions for ${row.name}`}
+            label={`Actions for ${person(row)}`}
             actions={[
               { label: "Members", onSelect: () => router.push(`/diaries/${row.id}/members`) },
               ...(online
@@ -104,24 +107,22 @@ export default function Diaries() {
         </Card>
       ))}
       {adding && (
-        <Sheet title="New diary" onClose={() => setAdding(false)}>
+        <Sheet title="New schedule" onClose={() => setAdding(false)}>
           <form className="flex flex-col gap-4" onSubmit={(e) => run("create", () => create(e))}>
-            <Field label="Diary name" name="name" required maxLength={80} />
-            <Field label="Owner name and designation" name="ownerTitle" maxLength={120} />
+            <Field label="Name and designation" name="name" required maxLength={120} placeholder="e.g. Dr. Ahmed, Director" />
             <Select label="Timezone" name="timezone" defaultValue="Asia/Kolkata">
               {zones.map((z) => <option key={z}>{z}</option>)}
             </Select>
-            <Field label="Admin email" name="email" type="email" required />
+            <Field label="Email of the person who manages it" name="email" type="email" required />
             <Notice>{error}</Notice>
-            <Button loading={busy === "create"}>Create diary</Button>
+            <Button loading={busy === "create"}>Create schedule</Button>
           </form>
         </Sheet>
       )}
       {editing && (
-        <Sheet title="Edit diary" onClose={() => setEditing(undefined)}>
+        <Sheet title="Edit schedule" onClose={() => setEditing(undefined)}>
           <form className="flex flex-col gap-4" onSubmit={(e) => run("edit", () => edit(e, editing))}>
-            <Field label="Diary name" name="name" required maxLength={80} defaultValue={editing.name} />
-            <Field label="Owner name and designation" name="ownerTitle" maxLength={120} defaultValue={editing.ownerTitle} />
+            <Field label="Name and designation" name="name" required maxLength={120} defaultValue={person(editing)} />
             <Select label="Timezone" name="timezone" defaultValue={editing.timezone ?? "Asia/Kolkata"}>
               {zones.map((z) => <option key={z}>{z}</option>)}
             </Select>
@@ -131,7 +132,7 @@ export default function Diaries() {
         </Sheet>
       )}
       {toggling && (
-        <Sheet title={`${toggling.disabled ? "Enable" : "Disable"} ${toggling.name}?`} onClose={() => setToggling(undefined)}>
+        <Sheet title={`${toggling.disabled ? "Enable" : "Disable"} ${person(toggling)}?`} onClose={() => setToggling(undefined)}>
           <p className="text-sm text-muted">
             {toggling.disabled ? "Its members get access again." : "Members lose access until you enable it. Nothing is deleted."}
           </p>

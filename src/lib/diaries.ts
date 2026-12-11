@@ -15,7 +15,7 @@ export async function loadAccess(email: string) {
     memberships.docs.map(async (m) => {
       const diary = await getDoc(m.ref.parent.parent!);
       if (!diary.exists() || diary.data().disabled) return null;
-      return { id: diary.id, name: diary.data().name, role: m.data().role } as Diary;
+      return { id: diary.id, name: diary.data().ownerTitle || diary.data().name, role: m.data().role } as Diary;
     }),
   );
   return { diaries: found.filter((d) => d !== null), isSuper };

@@ -24,7 +24,7 @@ export default function Login() {
   }
 
   return (
-    <AuthShell title="Event Scheduler" subtitle="Sign in to your diary">
+    <AuthShell title="Event Scheduler" subtitle="Sign in to your schedule">
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {

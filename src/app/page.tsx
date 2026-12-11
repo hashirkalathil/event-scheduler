@@ -19,7 +19,7 @@ export default function Home() {
     // Only a super admin gets here without a schedule (others see "No access"), so set one up.
     const diary = doc(db, "diaries", auth.currentUser!.uid);
     const batch = writeBatch(db);
-    batch.set(diary, { name: "My Schedule", ownerTitle: "", timezone: "Asia/Kolkata", disabled: false, createdAt: serverTimestamp() });
+    batch.set(diary, { name: auth.currentUser!.displayName || "My Schedule", timezone: "Asia/Kolkata", disabled: false, createdAt: serverTimestamp() });
     batch.set(doc(diary, "members", email), { email, role: "admin", reminders: false });
     // A full load, so the new schedule is read fresh.
     batch.commit().then(() => window.location.replace(`/diaries/${diary.id}`), () => setError(true));
