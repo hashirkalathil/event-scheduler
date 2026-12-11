@@ -39,15 +39,16 @@ export function Timeline({ events, nextId, now, actions }: {
         );
         return (
           <li key={e.id} className="flex gap-2">
-            <div className="w-12 shrink-0 pt-3">
-              <p className="text-sm font-bold">{time}</p>
-              <p className="text-[10px] font-semibold text-muted">{half}</p>
+            {/* Phones stack AM/PM under the time; wider screens keep each time on one line. */}
+            <div className="w-12 shrink-0 pt-3 sm:w-20">
+              <p className="text-sm font-bold">
+                {time} <span className="block text-[10px] font-semibold text-muted sm:inline sm:text-sm sm:font-bold sm:text-ink">{half}</span>
+              </p>
               {end && (
-                <>
-                  <span className="sr-only">to</span>
-                  <p className="mt-1 text-xs font-semibold text-muted"><span aria-hidden>–</span> {end.time}</p>
-                  <p className="text-[10px] font-semibold text-muted">{end.half}</p>
-                </>
+                <p className="mt-1 text-xs font-semibold text-muted">
+                  <span className="sr-only">to </span><span aria-hidden>–</span> {end.time}{" "}
+                  <span className="block text-[10px] sm:inline sm:text-xs">{end.half}</span>
+                </p>
               )}
             </div>
             <div className="relative w-3 shrink-0 before:absolute before:inset-y-0 before:left-[5px] before:-bottom-3 before:w-0.5 before:bg-line">
