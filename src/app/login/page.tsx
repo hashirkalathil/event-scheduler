@@ -17,7 +17,7 @@ export default function Login() {
     setError("");
     try {
       await signIn();
-      router.replace("/");
+      router.replace("/start");
     } catch (e) {
       setError(authMessage(e));
     }

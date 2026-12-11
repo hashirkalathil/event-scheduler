@@ -39,7 +39,7 @@ export default function Members() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (allowed === false) router.replace("/");
+    if (allowed === false) router.replace("/start");
     if (!allowed) return;
     getDoc(doc(db, "diaries", id)).then((d) => setName(d.data()?.ownerTitle || d.data()?.name || ""));
   }, [allowed, id, router]);

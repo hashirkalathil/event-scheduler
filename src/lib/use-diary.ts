@@ -21,7 +21,7 @@ export function useDiary({ writersOnly = false } = {}) {
   const online = useOnline();
 
   useEffect(() => {
-    if (refused) router.replace("/");
+    if (refused) router.replace("/start");
   }, [refused, router]);
   const allowed = Boolean(diary);
   useEffect(() => {

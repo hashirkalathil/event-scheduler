@@ -29,7 +29,7 @@ export default function Schedules() {
   const [busy, run] = useBusy();
 
   useEffect(() => {
-    if (isSuper === false) router.replace("/");
+    if (isSuper === false) router.replace("/start");
     if (!isSuper) return;
     return onSnapshot(
       collection(db, "diaries"),

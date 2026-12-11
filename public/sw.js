@@ -1,5 +1,5 @@
 // Keeps the app's pages and files for offline use. Diary data is cached by Firestore, not here.
-const CACHE = "app-v1";
+const CACHE = "app-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
@@ -39,7 +39,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((r) => save(request, r))
-        .catch(async () => (await caches.match(request, { ignoreVary: true })) || (await caches.match("/")) || Response.error()),
+        .catch(async () => (await caches.match(request, { ignoreVary: true })) || (await caches.match("/start")) || Response.error()),
     );
   }
 });

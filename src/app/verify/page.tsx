@@ -23,7 +23,7 @@ export default function Verify() {
     await user!.reload();
     if (!user!.emailVerified) return setMessage("Not verified yet. Open the link in your email first.");
     await user!.getIdToken(true); // refresh so the security rules see the verification
-    router.replace("/");
+    router.replace("/start");
   }
 
   return (
