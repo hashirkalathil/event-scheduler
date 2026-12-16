@@ -16,6 +16,7 @@ import { pickNow } from "@/lib/overlap";
 import { useBusy } from "@/lib/use-busy";
 import { logOut } from "@/lib/log-out";
 import { useDiary, useItems } from "@/lib/use-diary";
+import { useTravel } from "@/lib/use-travel";
 
 type Editing = { event?: EventDoc; initial: EventData; key: number; deleting?: boolean };
 type Asking = { kind: "save"; data: EventData } | { kind: "delete" } | { kind: "conflict" };
@@ -41,12 +42,14 @@ export default function Schedule() {
     return () => clearInterval(timer);
   }, []);
 
+  const day = picked || (zone ? nowIn(zone, clock).date : "");
+  const list = eventsOn(events ?? [], day);
+  const travel = useTravel(id, list, Boolean(diary), canEdit);
+
   if (failed) return <Notice>Could not load. Check your connection and reload.</Notice>;
   if (!diary || !zone || !events) return loadError ? <Notice>Could not load the schedule.</Notice> : <Loader />;
 
   const now = nowIn(zone, clock);
-  const day = picked || now.date;
-  const list = eventsOn(events, day);
   const highlight = day === now.date ? pickNow(list, now.time) : { alsoNow: [] };
   const monday = addDays(day, -((weekday(day) + 6) % 7));
 
@@ -120,7 +123,7 @@ export default function Schedule() {
               <h2 className="font-serif text-xl font-semibold">Your day</h2>
               <button className="text-sm font-semibold text-coral" onClick={() => setExporting(true)}>Export ↗</button>
             </div>
-            <Timeline events={list} {...highlight} now={now.time} actions={canEdit ? {
+            <Timeline events={list} {...highlight} now={now.time} travel={travel} actions={canEdit ? {
               edit: (e) => open(e, { ...e, date: day }),
               duplicate: ({ time, endTime, title, priority, contact, phone, mapUrl }) =>
                 open(undefined, { date: day, time, endTime, title, priority, contact, phone, mapUrl, repeat: "none", until: "" }),

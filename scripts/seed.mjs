@@ -1,5 +1,5 @@
 // Adds sample data to the local emulator only.
-// Local test password for the sample accounts:   
+// Local test password for the sample accounts: emulator-only-123
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, setDoc } from "firebase/firestore";
 

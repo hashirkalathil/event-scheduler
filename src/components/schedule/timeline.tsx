@@ -7,7 +7,7 @@ const rank = { high: 0, medium: 1, low: 2 };
 
 type Actions = { edit: (e: EventDoc) => void; duplicate: (e: EventDoc) => void; remove: (e: EventDoc) => void };
 type Variant = "main" | "also" | "plain";
-type Shared = { now: string; actions?: Actions };
+type Shared = { now: string; actions?: Actions; travel?: Record<string, string> };
 
 function clock(time: string) {
   const [h, m] = time.split(":").map(Number);
@@ -32,16 +32,17 @@ function until(from: string, to: string) {
   return left < 60 ? `NEXT · ${left} MIN` : `NEXT · ${Math.floor(left / 60)} H ${left % 60} MIN`;
 }
 
-export function Timeline({ events, now, mainId, alsoNow = [], actions }: {
-  events: EventDoc[]; now: string; mainId?: string; alsoNow?: string[]; actions?: Actions;
+export function Timeline({ events, now, mainId, alsoNow = [], actions, travel }: {
+  events: EventDoc[]; now: string; mainId?: string; alsoNow?: string[]; actions?: Actions; travel?: Record<string, string>;
 }) {
   const variant = (e: EventDoc): Variant => (e.id === mainId ? "main" : alsoNow.includes(e.id) ? "also" : "plain");
   return (
+    <>
     <ol className="stagger flex flex-col gap-3">
       {clashGroups(events).map((group) => {
         if (group.length === 1) {
           const e = group[0];
-          return <li key={e.id}><Row e={e} variant={variant(e)} now={now} actions={actions} /></li>;
+          return <li key={e.id}><Row e={e} variant={variant(e)} now={now} actions={actions} travel={travel} /></li>;
         }
         const others = (e: EventDoc) => group.filter((o) => o !== e).map((o) => o.title).join(", ");
         return (
@@ -49,7 +50,7 @@ export function Timeline({ events, now, mainId, alsoNow = [], actions }: {
             {/* Phones: one row each, joined by an amber bracket on the rail. */}
             <div className="flex flex-col gap-3 sm:hidden">
               {group.map((e, i) => (
-                <Row key={e.id} e={e} variant={variant(e)} overlap={others(e)} bracket={i === group.length - 1 ? "last" : "mid"} now={now} actions={actions} />
+                <Row key={e.id} e={e} variant={variant(e)} overlap={others(e)} bracket={i === group.length - 1 ? "last" : "mid"} now={now} actions={actions} travel={travel} />
               ))}
             </div>
             {/* Wider screens: one row, the clashing programmes side by side. */}
@@ -57,19 +58,23 @@ export function Timeline({ events, now, mainId, alsoNow = [], actions }: {
               <GroupTime group={group} />
               <Rail color={dot[top(group)]} bracket="last" />
               <div className={`grid min-w-0 flex-1 gap-3 ${group.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
-                {group.map((e) => <Card key={e.id} e={e} variant={variant(e)} overlap={others(e)} showTimes now={now} actions={actions} />)}
+                {group.map((e) => <Card key={e.id} e={e} variant={variant(e)} overlap={others(e)} showTimes now={now} actions={actions} travel={travel} />)}
               </div>
             </div>
           </li>
         );
       })}
     </ol>
+    {events.some((e) => travel?.[e.id]) && (
+      <p className="mt-3 text-center text-[10px] text-muted">© openrouteservice.org by HeiGIT · © OpenStreetMap contributors</p>
+    )}
+    </>
   );
 }
 
 const top = (group: EventDoc[]): Priority => group.reduce((best, e) => (rank[e.priority] < rank[best] ? e.priority : best), group[0].priority);
 
-function Row({ e, variant, overlap, bracket, now, actions }: Shared & { e: EventDoc; variant: Variant; overlap?: string; bracket?: "mid" | "last" }) {
+function Row({ e, variant, overlap, bracket, now, actions, travel }: Shared & { e: EventDoc; variant: Variant; overlap?: string; bracket?: "mid" | "last" }) {
   const { time, half } = clock(e.time);
   const end = e.endTime ? clock(e.endTime) : undefined;
   return (
@@ -90,7 +95,7 @@ function Row({ e, variant, overlap, bracket, now, actions }: Shared & { e: Event
         )}
       </div>
       <Rail color={dot[e.priority]} bracket={bracket} />
-      <Card e={e} variant={variant} overlap={overlap} now={now} actions={actions} />
+      <Card e={e} variant={variant} overlap={overlap} now={now} actions={actions} travel={travel} />
     </div>
   );
 }
@@ -117,7 +122,7 @@ function Rail({ color, bracket }: { color: string; bracket?: "mid" | "last" }) {
   );
 }
 
-function Card({ e, variant, overlap, showTimes, now, actions }: Shared & { e: EventDoc; variant: Variant; overlap?: string; showTimes?: boolean }) {
+function Card({ e, variant, overlap, showTimes, now, actions, travel }: Shared & { e: EventDoc; variant: Variant; overlap?: string; showTimes?: boolean }) {
   const main = variant === "main";
   const map = safeUrl(e.mapUrl);
   const meta = [e.contact, e.phone, e.repeat !== "none" && `↻ ${e.repeat}`].filter(Boolean).join(" · ");
@@ -141,6 +146,7 @@ function Card({ e, variant, overlap, showTimes, now, actions }: Shared & { e: Ev
           {showTimes && <span className={`mb-1 block text-xs font-semibold ${main ? "text-paper/85" : "text-muted"}`}>{timeRange(e)}</span>}
           <span className={`block font-serif font-semibold break-words ${main ? "text-2xl" : "text-lg"}`}>{e.title}</span>
           {meta && <span className={`mt-1 block text-xs font-medium ${main ? "text-paper/85" : "text-muted"}`}>{meta}</span>}
+          {travel?.[e.id] && <span className={`mt-1 block text-xs font-semibold break-words ${main ? "text-paper/85" : "text-muted"}`}><span aria-hidden>↳ </span>{travel[e.id]}</span>}
         </div>
         {actions && (
           <Menu

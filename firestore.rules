@@ -73,6 +73,11 @@ service cloud.firestore {
         allow read: if hasRole(diary, ['admin', 'editor', 'viewer']);
         allow write: if hasRole(diary, ['admin', 'editor']);
       }
+      // Saved distance and time between two places.
+      match /travel/{doc} {
+        allow read: if hasRole(diary, ['admin', 'editor', 'viewer']);
+        allow write: if hasRole(diary, ['admin', 'editor']);
+      }
       match /folders/{doc} {
         allow read, write: if hasRole(diary, ['admin', 'editor']);
       }

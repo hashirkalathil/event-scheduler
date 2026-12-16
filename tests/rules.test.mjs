@@ -44,6 +44,12 @@ test("viewer reads events but cannot write or see notes", async () => {
   await assertFails(setDoc(doc(db, "diaries/a/events/2"), { title: "y" }));
   await assertFails(getDoc(doc(db, "diaries/a/notes/1")));
 });
+test("viewer reads saved travel but only editors write it", async () => {
+  await assertSucceeds(setDoc(doc(as("editor@example.com"), "diaries/a/travel/1"), { km: 1, min: 2 }));
+  await assertSucceeds(getDoc(doc(as("viewer@example.com"), "diaries/a/travel/1")));
+  await assertFails(setDoc(doc(as("viewer@example.com"), "diaries/a/travel/2"), { km: 1, min: 2 }));
+  await assertFails(getDoc(doc(as("editor@example.com"), "diaries/b/travel/1")));
+});
 test("editor writes content but cannot manage members", async () => {
   const db = as("editor@example.com");
   await assertSucceeds(setDoc(doc(db, "diaries/a/events/2"), { title: "y" }));
