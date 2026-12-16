@@ -57,7 +57,7 @@ export async function POST(request: Request) {
 
     const key = process.env.ORS_API_KEY;
     if (!key) throw new Error("ORS_API_KEY is not set");
-    const res = await fetch("https://api.openrouteservice.org/v2/directions/driving-car", {
+    const res = await fetch("https://api.heigit.org/openrouteservice/v2/directions/driving-car", {
       method: "POST",
       headers: { Authorization: key, "Content-Type": "application/json" },
       body: JSON.stringify({ coordinates: places.map((p) => [p![1], p![0]]) }),
