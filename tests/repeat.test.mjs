@@ -25,3 +25,7 @@ test("monthly on the 31st skips short months", () => {
 test("today follows the diary timezone", () => {
   assert.deepEqual(nowIn("Asia/Kolkata", new Date("2027-01-01T20:00:00Z")), { date: "2027-01-02", time: "01:30" });
 });
+test("multi-day runs from start to end date inclusive", () => {
+  const r = { date: "2027-01-30", repeat: "none", endDate: "2027-02-02" };
+  assert.deepEqual(["01-29", "01-30", "02-01", "02-02", "02-03"].map((d) => occursOn(r, `2027-${d}`)), [false, true, true, true, false]);
+});

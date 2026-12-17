@@ -10,6 +10,10 @@ export type EventData = {
   /** `endTime` is "" (or missing on older programmes) when there is no end time. */
   date: string; time: string; endTime?: string; title: string; priority: Priority;
   contact: string; phone: string; mapUrl: string; repeat: Repeat; until: string;
+  /** Last day of a multi-day programme ("" or missing otherwise). Such a programme has no time. */
+  endDate?: string;
+  /** Set on a sub-programme: the id of the multi-day programme it belongs to. */
+  parentId?: string;
 };
 export type EventDoc = EventData & { id: string; version: number; skip?: string[]; seriesId?: string };
 export type Scope = "one" | "all";
@@ -21,7 +25,7 @@ export const eventsOn = (events: EventDoc[], day: string) =>
 
 /** Programmes on the draft's date that overlap it, leaving out the one being edited. */
 export const clashesFor = (draft: Pick<EventData, "date" | "time" | "endTime">, events: EventDoc[], editingId?: string) =>
-  draft.date && draft.time ? eventsOn(events, draft.date).filter((e) => e.id !== editingId && overlaps(e, draft)) : [];
+  draft.date && draft.time ? eventsOn(events, draft.date).filter((e) => e.id !== editingId && !e.endDate && overlaps(e, draft)) : [];
 
 const events = (diary: string) => collection(db, "diaries", diary, "events");
 
@@ -48,6 +52,13 @@ export async function updateEvent(diary: string, event: EventDoc, day: string, d
 
 export async function deleteEvent(diary: string, all: EventDoc[], event: EventDoc, day: string, scope: Scope) {
   const ref = doc(events(diary), event.id);
+  if (event.endDate) {
+    // "all" also removes the sub-programmes.
+    const batch = writeBatch(db);
+    batch.delete(ref);
+    if (scope === "all") for (const e of all) if (e.parentId === event.id) batch.delete(doc(events(diary), e.id));
+    return batch.commit();
+  }
   if (event.repeat === "none") return deleteDoc(ref);
   if (scope === "one") return updateDoc(ref, { skip: arrayUnion(day), version: increment(1) });
   const batch = writeBatch(db);

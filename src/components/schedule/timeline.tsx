@@ -1,4 +1,5 @@
 import { Menu } from "@/components/menu";
+import { daysBetween } from "@/lib/dates";
 import type { EventDoc, Priority } from "@/lib/events";
 import { clashGroups } from "@/lib/overlap";
 
@@ -20,6 +21,35 @@ export function timeRange(e: Pick<EventDoc, "time" | "endTime">) {
   if (!e.endTime) return `${start.time} ${start.half}`;
   const end = clock(e.endTime);
   return `${start.time}${start.half === end.half ? "" : ` ${start.half}`} – ${end.time} ${end.half}`;
+}
+
+/** Multi-day programmes running on `day`: no clock time, so they sit above the timeline. */
+export function Banners({ events, day, actions }: {
+  events: EventDoc[]; day: string; actions?: Actions & { addSub: (e: EventDoc) => void };
+}) {
+  return (
+    <ul className="mb-3 flex flex-col gap-3">
+      {events.map((e) => (
+        <li key={e.id} className="flex items-start gap-2 rounded-3xl bg-ink p-4 text-paper">
+          <div className="min-w-0 flex-1">
+            <span className="text-[10px] font-bold text-paper/70">
+              DAY {daysBetween(e.date, day) + 1} OF {daysBetween(e.date, e.endDate!) + 1}
+            </span>
+            <span className="block break-words font-serif text-lg font-semibold">{e.title}</span>
+            {[e.contact, e.phone].some(Boolean) && <span className="mt-1 block text-xs font-medium text-paper/85">{[e.contact, e.phone].filter(Boolean).join(" · ")}</span>}
+          </div>
+          {actions && (
+            <Menu label={`Actions for ${e.title}`} onDark actions={[
+              { label: "Add sub-programme", onSelect: () => actions.addSub(e) },
+              { label: "Edit", onSelect: () => actions.edit(e) },
+              { label: "Duplicate", onSelect: () => actions.duplicate(e) },
+              { label: "Delete", danger: true, onSelect: () => actions.remove(e) },
+            ]} />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Only web links may be opened. */

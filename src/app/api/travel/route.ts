@@ -5,7 +5,7 @@ const project = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "demo-event-sched
 const documents = `${emulated ? "http://127.0.0.1:8080" : "https://firestore.googleapis.com"}/v1/projects/${project}/databases/(default)/documents`;
 
 /** Reads with the caller's own token, so Firestore checks the sign-in and the security rules. */
-async function mayEdit(token: string, diary: string) {
+async function isMember(token: string, diary: string) {
   let email: string;
   try {
     email = String(JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).email).toLowerCase();
@@ -18,7 +18,7 @@ async function mayEdit(token: string, diary: string) {
   };
   const id = encodeURIComponent(diary);
   const [member, found] = await Promise.all([read(`diaries/${id}/members/${encodeURIComponent(email)}`), read(`diaries/${id}`)]);
-  return ["admin", "editor"].includes(member?.role?.stringValue) && found?.disabled?.booleanValue === false;
+  return ["admin", "editor", "viewer"].includes(member?.role?.stringValue) && found?.disabled?.booleanValue === false;
 }
 
 /** Only Google Maps addresses are ever fetched, so a link cannot point the server elsewhere. */
@@ -49,11 +49,10 @@ export async function POST(request: Request) {
   if (typeof diary !== "string" || !diary || /^\.\.?$/.test(diary) || !isLink(from) || !isLink(to))
     return Response.json({ error: "Bad request" }, { status: 400 });
   try {
-    if (!token || !(await mayEdit(token, diary))) return Response.json({ error: "Not allowed" }, { status: 403 });
+    if (!token || !(await isMember(token, diary))) return Response.json({ error: "Not allowed" }, { status: 403 });
 
     const places = await Promise.all([locate(from), locate(to)]);
-    // Not saved, so it is tried again once the link or the parser improves.
-    if (!places[0] || !places[1]) return Response.json({ km: null, save: false });
+    if (!places[0] || !places[1]) return Response.json({ km: null });
 
     const key = process.env.ORS_API_KEY;
     if (!key) throw new Error("ORS_API_KEY is not set");
@@ -65,10 +64,10 @@ export async function POST(request: Request) {
     });
     const body = await res.json();
     // 2009: no route between the points. 2010: a point is not near any road.
-    if ([2009, 2010].includes(body.error?.code)) return Response.json({ km: null, save: true });
+    if ([2009, 2010].includes(body.error?.code)) return Response.json({ km: null });
     if (!res.ok) throw new Error(`Routing failed (${res.status})`);
     const { distance = 0, duration = 0 } = body.routes[0].summary;
-    return Response.json({ km: Math.round(distance / 100) / 10, min: Math.round(duration / 60), save: true });
+    return Response.json({ km: Math.round(distance / 100) / 10, min: Math.round(duration / 60) });
   } catch (error) {
     console.error(error);
     return Response.json({ error: "Could not calculate" }, { status: 502 });

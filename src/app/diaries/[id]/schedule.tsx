@@ -8,7 +8,7 @@ import { Sheet } from "@/components/page";
 import { Calendar } from "@/components/schedule/calendar";
 import { EventForm } from "@/components/schedule/event-form";
 import { ExportSheet } from "@/components/schedule/export-sheet";
-import { Timeline } from "@/components/schedule/timeline";
+import { Banners, Timeline } from "@/components/schedule/timeline";
 import { Button, Loader, Notice } from "@/components/ui";
 import { addDays, formatDate, nowIn, weekday } from "@/lib/dates";
 import { Conflict, createEvent, deleteEvent, eventsOn, updateEvent, type EventData, type EventDoc, type Scope } from "@/lib/events";
@@ -43,8 +43,10 @@ export default function Schedule() {
   }, []);
 
   const day = picked || (zone ? nowIn(zone, clock).date : "");
-  const list = eventsOn(events ?? [], day);
-  const travel = useTravel(id, list, Boolean(diary), canEdit);
+  const all = eventsOn(events ?? [], day);
+  const banners = all.filter((e) => e.endDate);
+  const list = all.filter((e) => !e.endDate);
+  const travel = useTravel(id, list, Boolean(diary));
 
   if (failed) return <Notice>Could not load. Check your connection and reload.</Notice>;
   if (!diary || !zone || !events) return loadError ? <Notice>Could not load the schedule.</Notice> : <Loader />;
@@ -75,6 +77,15 @@ export default function Schedule() {
     }));
   const remove = (scope: Scope) => track(`delete-${scope}`, () => run(() => deleteEvent(id, events, editing!.event!, day, scope)));
   const repeats = editing?.event && editing.event.repeat !== "none";
+  const subs = editing?.event?.endDate ? events.filter((e) => e.parentId === editing.event!.id).length : 0;
+  const parent = events.find((e) => e.id === editing?.initial.parentId);
+  const actions = canEdit ? {
+    edit: (e: EventDoc) => open(e, { ...e, date: e.endDate ? e.date : day }),
+    duplicate: ({ date, time, endTime, endDate, title, priority, contact, phone, mapUrl, parentId }: EventDoc) =>
+      open(undefined, { date: endDate ? date : day, time, endTime, endDate, title, priority, contact, phone, mapUrl, repeat: "none", until: "", ...(parentId && { parentId }) }),
+    remove: (e: EventDoc) => { setError(""); setEditing({ event: e, initial: e, key: Date.now(), deleting: true }); setAsking({ kind: "delete" }); },
+    addSub: (e: EventDoc) => open(undefined, { ...blank(day), parentId: e.id }),
+  } : undefined;
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-2xl pb-28">
@@ -92,7 +103,7 @@ export default function Schedule() {
           <button className="block text-left" onClick={() => setCalendar(true)}>
             <span key={day} className="block animate-enter font-serif text-4xl font-semibold">{formatDate(day, { weekday: "long" })}</span>
             <span className="text-sm text-paper/70">
-              {formatDate(day, { day: "numeric", month: "long", year: "numeric" })} · {list.length || "No"} programme{list.length === 1 ? "" : "s"} ▾
+              {formatDate(day, { day: "numeric", month: "long", year: "numeric" })} · {all.length || "No"} programme{all.length === 1 ? "" : "s"} ▾
             </span>
           </button>
           <div className="mt-5 flex items-center gap-1">
@@ -117,18 +128,15 @@ export default function Schedule() {
 
       <section key={day} className="animate-enter p-4">
         {!editing && <Notice>{error}</Notice>}
-        {list.length ? (
+        {all.length ? (
           <>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-serif text-xl font-semibold">Your day</h2>
               <button className="text-sm font-semibold text-coral" onClick={() => setExporting(true)}>Export ↗</button>
             </div>
-            <Timeline events={list} {...highlight} now={now.time} travel={travel} actions={canEdit ? {
-              edit: (e) => open(e, { ...e, date: day }),
-              duplicate: ({ time, endTime, title, priority, contact, phone, mapUrl }) =>
-                open(undefined, { date: day, time, endTime, title, priority, contact, phone, mapUrl, repeat: "none", until: "" }),
-              remove: (e) => { setError(""); setEditing({ event: e, initial: e, key: Date.now(), deleting: true }); setAsking({ kind: "delete" }); },
-            } : undefined} />
+            <Banners events={banners} day={day} actions={actions} />
+            {list.length ? <Timeline events={list} {...highlight} now={now.time} travel={travel} actions={actions} />
+              : <p className="py-6 text-center text-sm text-muted">{canEdit ? "No timed programmes. Add one from the ⋯ menu above or with +." : "No timed programmes."}</p>}
           </>
         ) : (
           <div className="py-16 text-center">
@@ -153,6 +161,7 @@ export default function Schedule() {
           initial={editing.initial}
           events={events}
           editingId={editing.event?.id}
+          parent={parent}
           error={error}
           busy={Boolean(busy)}
           onClose={close}
@@ -169,8 +178,8 @@ export default function Schedule() {
       {asking?.kind === "delete" && (
         <Sheet title="Delete programme?" onClose={close}>
           <p className="text-sm text-muted">This cannot be undone.</p>
-          <Button loading={busy === "delete-one"} disabled={Boolean(busy)} onClick={() => remove("one")}>{repeats ? "Delete this one" : "Delete"}</Button>
-          {repeats && <Button loading={busy === "delete-all"} disabled={Boolean(busy)} variant="outline" onClick={() => remove("all")}>Delete all repeats</Button>}
+          <Button loading={busy === "delete-one"} disabled={Boolean(busy)} onClick={() => remove("one")}>{repeats ? "Delete this one" : subs > 0 ? "Delete programme only" : "Delete"}</Button>
+          {(repeats || subs > 0) && <Button loading={busy === "delete-all"} disabled={Boolean(busy)} variant="outline" onClick={() => remove("all")}>{repeats ? "Delete all repeats" : `Delete with ${subs} sub-programme${subs > 1 ? "s" : ""}`}</Button>}
         </Sheet>
       )}
       {asking?.kind === "conflict" && (

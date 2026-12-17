@@ -1,10 +1,12 @@
 import { daysBetween } from "./dates.ts";
 
 export type Repeat = "none" | "daily" | "weekly" | "monthly";
-export type Rule = { date: string; repeat: Repeat; until?: string; skip?: string[] };
+export type Rule = { date: string; repeat: Repeat; until?: string; skip?: string[]; endDate?: string };
 
 export function occursOn(rule: Rule, day: string) {
   if (day < rule.date || rule.skip?.includes(day)) return false;
+  // A multi-day programme runs from `date` to `endDate` inclusive and never repeats.
+  if (rule.endDate) return day <= rule.endDate;
   if (rule.repeat === "none") return day === rule.date;
   if (rule.until && day > rule.until) return false;
   if (rule.repeat === "daily") return true;

@@ -39,9 +39,4 @@ export function legs(list: { id: string; title: string; mapUrl: string }[]): Leg
   return out;
 }
 
-export async function legKey(from: string, to: string) {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${from}\n${to}`));
-  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 export const travelText = ({ km, min }: Travel) => (km === null ? "Distance unavailable" : `${km} km · ${min} min`);
